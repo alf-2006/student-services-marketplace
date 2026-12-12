@@ -1,4 +1,4 @@
-import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import {
   firebaseConfigurationError,
   firebaseDb,
@@ -78,4 +78,29 @@ export async function saveUserProfile({ user, displayName, department }) {
 
 export async function updateOwnProfile({ user, displayName, department }) {
   return saveUserProfile({ user, displayName, department });
+}
+
+export async function getAllProfilesForAdmin() {
+  if (!isFirebaseConfigured || !firebaseDb) throw profileUnavailableError();
+  const snapshot = await getDocs(collection(firebaseDb, 'profiles'));
+  return snapshot.docs.map((item) => ({
+    id: item.id,
+    role: 'student',
+    suspended: false,
+    ...item.data(),
+  }));
+}
+
+export async function adminUpdateUserProfile({ userId, role, suspended }) {
+  if (!isFirebaseConfigured || !firebaseDb) throw profileUnavailableError();
+  if (!userId || typeof userId !== 'string') {
+    const error = new Error('معرّف الحساب غير صالح.');
+    error.code = 'profile/invalid-id';
+    throw error;
+  }
+  const updates = {};
+  if (role === 'admin' || role === 'student') updates.role = role;
+  if (typeof suspended === 'boolean') updates.suspended = suspended;
+  await updateDoc(profileReference(userId.trim()), updates);
+  return { id: userId.trim(), ...updates };
 }

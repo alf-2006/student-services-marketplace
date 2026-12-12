@@ -1,14 +1,18 @@
 import { Link } from 'react-router-dom';
 import { ROUTES } from '../constants/routes';
-import { services } from '../data/services';
 import { serviceCategories } from '../constants/serviceCategories';
 import { imageAssets } from '../data/imageAssets';
+import { useCatalogServices } from '../hooks/useCatalogServices';
 import SearchBar from '../components/ui/SearchBar';
 import ServiceCard from '../components/ui/ServiceCard';
 import Button from '../components/ui/Button';
 
 export default function HomePage() {
-  const featuredServices = services.filter((service) => service.featured).slice(0, 6);
+  const { services, liveServices } = useCatalogServices();
+  const featuredLive = liveServices.filter((service) => service.featured);
+  const nonFeaturedLive = liveServices.filter((service) => !service.featured);
+  const starterFeatured = services.filter((service) => !service.isLive && service.featured);
+  const featuredServices = [...featuredLive, ...nonFeaturedLive, ...starterFeatured].slice(0, 6);
 
   return (
     <main>
@@ -17,12 +21,12 @@ export default function HomePage() {
           <div className="home-hero-content">
             <p className="eyebrow">سوق جامعي إنساني</p>
             <h1>مهارة من طالب،<br /><span>حلّ لطالب.</span></h1>
-            <p className="home-hero-lead">اكتشف خدمات عملية يقدمها طلاب لطلاب، من الدروس الخصوصية إلى التصميم والطباعة، في مساحة واضحة وسهلة التصفح.</p>
+            <p className="home-hero-lead">اكتشف خدمات عملية يقدمها طلاب لطلاب، أو انشر مهارتك وابدأ ببيع خدماتك واستقبال طلبات زملائك مباشرة.</p>
             <div className="row home-hero-actions">
               <Button to={ROUTES.services}>تصفح كل الخدمات</Button>
-              <Button to={ROUTES.categories} variant="secondary">استكشف التصنيفات</Button>
+              <Button to={ROUTES.sell} variant="secondary">اعرض خدمتك للبيع</Button>
             </div>
-            <p className="home-sample-note">الخدمات ومقدموها بيانات تجريبية للتوضيح. حسابك وطلباتك يستخدمان Firebase الحقيقي عند تفعيل الاتصال.</p>
+            <p className="home-sample-note">الحسابات والخدمات المنشورة والطلبات والتقييمات تعمل فعليًا عبر Firebase وCloud Firestore.</p>
           </div>
           <div className="home-hero-visual">
             <img src={imageAssets.hero} alt="مساحة عمل جامعية تمثل التعاون وتبادل المهارات" />
@@ -52,8 +56,8 @@ export default function HomePage() {
       </section>
 
       <section className="container page-section" aria-labelledby="featured-heading">
-        <div className="section-heading"><div><p className="eyebrow">اختيارات البداية</p><h2 id="featured-heading">خدمات مميزة للتجربة</h2></div><Link className="text-link" to={ROUTES.services}>كل الخدمات</Link></div>
-        {featuredServices.length ? <div className="service-grid featured-service-grid">{featuredServices.map((service) => <ServiceCard key={service.id} service={service} />)}</div> : <p className="notice">لا توجد خدمات مميزة مضافة بعد.</p>}
+        <div className="section-heading"><div><p className="eyebrow">اختيارات السوق</p><h2 id="featured-heading">أبرز الخدمات المتاحة</h2></div><Link className="text-link" to={ROUTES.services}>كل الخدمات</Link></div>
+        {featuredServices.length ? <div className="service-grid featured-service-grid">{featuredServices.map((service) => <ServiceCard key={service.id} service={service} />)}</div> : <p className="notice">لا توجد خدمات مضافة بعد.</p>}
       </section>
     </main>
   );

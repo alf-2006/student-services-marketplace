@@ -1,18 +1,20 @@
 import { Link } from 'react-router-dom';
 import { serviceCategories } from '../constants/serviceCategories';
-import { services } from '../data/services';
 import { ROUTES } from '../constants/routes';
 import { imageAssets } from '../data/imageAssets';
+import { useCatalogServices } from '../hooks/useCatalogServices';
 import '../styles/services.css';
 
 export default function CategoriesPage() {
+  const { services } = useCatalogServices();
+
   return (
     <main className="page-section categories-page">
       <div className="container">
         <header className="page-header">
           <p className="eyebrow">طريقة أخرى للاستكشاف</p>
           <h1>اختَر تصنيفًا يناسب المطلوب</h1>
-          <p className="muted">كل بطاقة تقود إلى نتائج هذا التصنيف مباشرة، والبيانات المعروضة تجريبية للتوضيح.</p>
+          <p className="muted">كل بطاقة تقود إلى نتائج هذا التصنيف مباشرة وتشمل خدمات الطلاب المنشورة والأمثلة المبدئية.</p>
         </header>
 
         <div className="category-grid">
@@ -22,7 +24,7 @@ export default function CategoriesPage() {
               <article className="category-card card" key={category.id}>
                 <img src={imageAssets[category.imageKey]} alt="" className="category-card__image" />
                 <div className="category-card__body">
-                  <p className="eyebrow">{count} خدمات تجريبية</p>
+                  <p className="eyebrow">{count} خدمات متاحة</p>
                   <h2>{category.name}</h2>
                   <p>{category.description}</p>
                   <Link className="btn btn-secondary" to={`${ROUTES.search}?category=${encodeURIComponent(category.id)}`}>

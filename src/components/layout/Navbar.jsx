@@ -18,7 +18,7 @@ export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
-  const { user, loading, logout } = useAuth();
+  const { user, isAdmin, loading, logout } = useAuth();
   const profileTo = user ? ROUTES.studentProfile(user.uid) : ROUTES.studentProfile('student-ahmed');
   const profileLabel = user ? 'ملفي' : 'طالب مقدم خدمة (عينة)';
 
@@ -91,6 +91,16 @@ export default function Navbar() {
             <NavLink className={navLinkClass} to={ROUTES.myRequests} onClick={closeMenu}>
               طلباتي
             </NavLink>
+            {user && (
+              <NavLink className={navLinkClass} to={ROUTES.sell} onClick={closeMenu}>
+                خدماتي
+              </NavLink>
+            )}
+            {user && isAdmin && (
+              <NavLink className={navLinkClass} to={ROUTES.admin} onClick={closeMenu}>
+                لوحة الأدمن
+              </NavLink>
+            )}
             {!loading && (
               <NavLink className={navLinkClass} to={profileTo} onClick={closeMenu}>
                 {profileLabel}

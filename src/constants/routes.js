@@ -6,6 +6,8 @@ export const ROUTES = {
   login: '/login',
   register: '/register',
   myRequests: '/my-requests',
+  sell: '/sell',
+  admin: '/admin',
   serviceDetails: (id) => `/services/${encodeURIComponent(id)}`,
   serviceRequest: (id) => `/request/${encodeURIComponent(id)}`,
   studentProfile: (id) => `/students/${encodeURIComponent(id)}`,
@@ -21,5 +23,7 @@ export const pageRoutes = [
   { path: '/login', title: 'تسجيل الدخول' },
   { path: '/register', title: 'إنشاء حساب' },
   { path: '/my-requests', title: 'طلباتي' },
+  { path: '/sell', title: 'خدماتي ومبيعاتي' },
+  { path: '/admin', title: 'لوحة تحكم الأدمن' },
   { path: '/students/:studentId', title: 'ملف الطالب' },
 ];

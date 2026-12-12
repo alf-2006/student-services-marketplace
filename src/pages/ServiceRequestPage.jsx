@@ -3,9 +3,12 @@ import { Link, useParams } from 'react-router-dom';
 import Button from '../components/ui/Button.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
 import FormField from '../components/ui/FormField.jsx';
+import LoadingState from '../components/ui/LoadingState.jsx';
 import { useAuth } from '../hooks/useAuth.js';
+import { ROUTES } from '../constants/routes.js';
 import { getServiceById } from '../data/services.js';
 import { isFirebaseConfigured } from '../firebase.js';
+import { getMarketplaceServiceById, hasMarketplaceDatabase } from '../services/marketplaceService.js';
 import { createServiceRequest } from '../services/requestsService.js';
 import { todayDateOnly, validateRequest } from '../utils/validators.js';
 import '../styles/requests.css';
@@ -22,9 +25,41 @@ function readableRequestError(error) {
 
 export default function ServiceRequestPage() {
   const { serviceId } = useParams();
-  const { user, loading: authLoading, isConfigured } = useAuth();
-  const service = getServiceById(serviceId);
+  const { user, isSuspended, loading: authLoading, isConfigured } = useAuth();
+  const staticService = getServiceById(serviceId);
   const configured = isConfigured !== false && isFirebaseConfigured;
+  const canLookupLive = configured && hasMarketplaceDatabase() && !staticService;
+
+  const [liveService, setLiveService] = useState(null);
+  const [loadingService, setLoadingService] = useState(canLookupLive);
+
+  useEffect(() => {
+    if (!canLookupLive) {
+      setLiveService(null);
+      setLoadingService(false);
+      return;
+    }
+
+    let ignore = false;
+    setLoadingService(true);
+    getMarketplaceServiceById(serviceId)
+      .then((found) => {
+        if (!ignore) setLiveService(found);
+      })
+      .catch(() => {
+        if (!ignore) setLiveService(null);
+      })
+      .finally(() => {
+        if (!ignore) setLoadingService(false);
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [serviceId, canLookupLive]);
+
+  const service = staticService || liveService;
+
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -75,6 +110,10 @@ export default function ServiceRequestPage() {
       setFormError('يجب تسجيل الدخول بحساب حقيقي قبل إرسال طلب الخدمة.');
       return;
     }
+    if (isSuspended) {
+      setFormError('حسابك موقوف مؤقتًا ولا يمكنه إرسال طلبات جديدة حاليًا.');
+      return;
+    }
     if (!configured) {
       setFormError('لم يتم إعداد Firebase بعد. لن نعلن نجاحًا قبل تفعيل الاتصال الحقيقي.');
       return;
@@ -92,6 +131,14 @@ export default function ServiceRequestPage() {
     }
   }
 
+  if (loadingService) {
+    return (
+      <main className="page-section container request-page">
+        <LoadingState label="جارٍ تحميل بيانات الخدمة…" />
+      </main>
+    );
+  }
+
   if (!service) {
     return (
       <main className="page-section container request-page">
@@ -106,6 +153,7 @@ export default function ServiceRequestPage() {
   }
 
   const loginPath = '/login?redirect=' + encodeURIComponent('/request/' + service.id);
+  const isOwnService = Boolean(user && service.providerId && user.uid === service.providerId);
 
   return (
     <main className="page-section container request-page">
@@ -133,7 +181,14 @@ export default function ServiceRequestPage() {
           <Button to={configured ? loginPath : '/login'}>الانتقال إلى تسجيل الدخول</Button>
         </section>
       )}
-      {!authLoading && user && (
+      {!authLoading && user && isOwnService && (
+        <section className="notice" role="status">
+          <h2>هذه خدمتك الخاصة</h2>
+          <p>يمكنك إدارة هذه الخدمة ومتابعة طلبات الزملاء الواردة لها من لوحة «خدماتي ومبيعاتي».</p>
+          <Button to={ROUTES.sell} variant="secondary">الانتقال إلى لوحة خدماتي</Button>
+        </section>
+      )}
+      {!authLoading && user && !isOwnService && (
         <form className="request-form panel" onSubmit={handleSubmit} noValidate>
           {formError && <p className="notice notice-error" role="alert">{formError}</p>}
           {success && <p className="notice notice-success" role="status" aria-live="polite">{success}</p>}
@@ -209,7 +264,7 @@ export default function ServiceRequestPage() {
             {errors.consent && <p className="field-error" id="request-consent-error" role="alert">{errors.consent}</p>}
           </div>
           <div className="request-actions">
-            <Button type="submit" disabled={saving}>{saving ? 'جارٍ الحفظ…' : 'إرسال الطلب'}</Button>
+            <Button type="submit" disabled={saving || isSuspended}>{saving ? 'جارٍ الحفظ…' : 'إرسال الطلب'}</Button>
             <Link className="btn btn-secondary" to={`/services/${service.id}`}>العودة إلى الخدمة</Link>
           </div>
         </form>

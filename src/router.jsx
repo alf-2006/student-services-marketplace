@@ -10,6 +10,8 @@ import ServiceRequestPage from './pages/ServiceRequestPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import MyRequestsPage from './pages/MyRequestsPage';
+import ManageServicesPage from './pages/ManageServicesPage';
+import AdminDashboardPage from './pages/AdminDashboardPage';
 import StudentProfilePage from './pages/StudentProfilePage';
 
 export default function AppRouter() {
@@ -25,6 +27,8 @@ export default function AppRouter() {
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
         <Route path="my-requests" element={<MyRequestsPage />} />
+        <Route path="sell" element={<ManageServicesPage />} />
+        <Route path="admin" element={<AdminDashboardPage />} />
         <Route path="students/:studentId" element={<StudentProfilePage />} />
         <Route path="*" element={<main className="container page-section"><EmptyState title="الصفحة غير موجودة" description="الرابط ده مش موجود. ارجع لقائمة الخدمات واختار اللي يناسبك." actionLabel="تصفّح الخدمات" actionTo="/services" /></main>} />
       </Route>

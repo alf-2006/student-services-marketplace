@@ -1,5 +1,6 @@
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
+const VALID_CATEGORIES = new Set(['tutoring', 'design', 'printing']);
 
 function text(value) {
   return typeof value === 'string' ? value.trim() : '';
@@ -100,6 +101,58 @@ export function validateRequest({
   }
   if (consent !== true) {
     errors.consent = 'يجب الموافقة على مشاركة بيانات الطلب مع مقدم الخدمة.';
+  }
+
+  return errors;
+}
+
+export function validateService({
+  title,
+  description,
+  category,
+  price,
+  unit,
+  deliveryDays,
+} = {}) {
+  const errors = {};
+  const cleanTitle = text(title);
+  const cleanDescription = text(description);
+  const cleanUnit = text(unit);
+  const numericPrice = Number(price);
+  const numericDays = Number(deliveryDays);
+
+  if (cleanTitle.length < 4 || cleanTitle.length > 100) {
+    errors.title = 'عنوان الخدمة يجب أن يكون بين 4 و100 حرف.';
+  }
+  if (cleanDescription.length < 20 || cleanDescription.length > 1200) {
+    errors.description = 'وصف الخدمة يجب أن يكون بين 20 و1200 حرف.';
+  }
+  if (!VALID_CATEGORIES.has(category)) {
+    errors.category = 'اختر تصنيفًا صحيحًا للخدمة.';
+  }
+  if (!Number.isFinite(numericPrice) || numericPrice <= 0 || numericPrice > 50000) {
+    errors.price = 'أدخل سعرًا صحيحًا بين 1 و50000 جنيه.';
+  }
+  if (cleanUnit.length < 2 || cleanUnit.length > 60) {
+    errors.unit = 'اكتب وحدة التسعير (مثل: لجلسة 60 دقيقة) بين حرفين و60 حرفًا.';
+  }
+  if (!Number.isInteger(numericDays) || numericDays < 1 || numericDays > 60) {
+    errors.deliveryDays = 'مدة التسليم يجب أن تكون رقمًا صحيحًا بين 1 و60 يومًا.';
+  }
+
+  return errors;
+}
+
+export function validateReview({ rating, comment } = {}) {
+  const errors = {};
+  const numericRating = Number(rating);
+  const cleanComment = text(comment);
+
+  if (!Number.isInteger(numericRating) || numericRating < 1 || numericRating > 5) {
+    errors.rating = 'اختر تقييمًا من 1 إلى 5 نجوم.';
+  }
+  if (cleanComment.length < 5 || cleanComment.length > 600) {
+    errors.comment = 'اكتب تعليقًا واضحًا بين 5 و600 حرف.';
   }
 
   return errors;

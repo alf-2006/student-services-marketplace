@@ -8,8 +8,8 @@ import Button from './Button';
 export default function ServiceCard({ service }) {
   if (!service) return null;
   const provider = getStudentById(service.providerId);
-  const providerName = provider?.name || 'مقدم خدمة تجريبي';
-  const image = imageAssets[service.imageKey] || imageAssets.hero;
+  const providerName = service.providerName || provider?.name || 'مقدم خدمة جامعي';
+  const image = imageAssets[service.imageKey] || imageAssets[service.category] || imageAssets.hero;
 
   return (
     <article className="service-card card">
@@ -18,7 +18,9 @@ export default function ServiceCard({ service }) {
       </Link>
       <div className="service-card-body">
         <div className="row service-card-meta">
-          <span className="badge">بيانات تجريبية</span>
+          <span className={`badge${service.isLive ? ' badge--live' : ''}`}>
+            {service.isLive ? 'خدمة حقيقية' : 'عينة مبدئية'}
+          </span>
           <span className="muted">{service.deliveryDays} أيام</span>
         </div>
         <h3 className="service-card-title"><Link to={ROUTES.serviceDetails(service.id)}>{service.title}</Link></h3>
@@ -26,7 +28,13 @@ export default function ServiceCard({ service }) {
         <p className="service-card-provider"><span className="muted">مقدم الخدمة:</span> <Link to={ROUTES.studentProfile(service.providerId)}>{providerName}</Link></p>
         <div className="service-card-footer">
           <strong className="service-card-price">{formatPrice(service.price)} <span>{service.unit}</span></strong>
-          <Button to={ROUTES.serviceRequest(service.id)} variant="secondary">اطلب الخدمة</Button>
+          <Button
+            to={ROUTES.serviceRequest(service.id)}
+            variant="secondary"
+            aria-label={`اطلب خدمة ${service.title}`}
+          >
+            اطلب الخدمة
+          </Button>
         </div>
       </div>
     </article>

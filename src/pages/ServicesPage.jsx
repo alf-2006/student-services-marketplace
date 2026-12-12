@@ -1,9 +1,11 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import SearchBar from '../components/ui/SearchBar';
 import ServiceCard from '../components/ui/ServiceCard';
+import Button from '../components/ui/Button';
 import { ROUTES } from '../constants/routes';
 import { serviceCategories } from '../constants/serviceCategories';
 import ServiceFilters from '../components/ui/ServiceFilters';
+import { useCatalogServices } from '../hooks/useCatalogServices';
 import { filterServices } from '../services/servicesService';
 import '../styles/services.css';
 
@@ -11,18 +13,21 @@ function preservedSearch(searchParams) {
   const params = new URLSearchParams();
   const query = searchParams.get('q')?.trim();
   const category = searchParams.get('category');
+  const sort = searchParams.get('sort');
   if (query) params.set('q', query);
   if (category && category !== 'all') params.set('category', category);
+  if (sort && sort !== 'recommended') params.set('sort', sort);
   const value = params.toString();
   return value ? `?${value}` : '';
 }
 
 export default function ServicesPage() {
   const [searchParams] = useSearchParams();
+  const { services } = useCatalogServices();
   const query = searchParams.get('q') || '';
   const category = searchParams.get('category') || 'all';
   const sort = searchParams.get('sort') || 'recommended';
-  const results = filterServices(undefined, { query, category, sort });
+  const results = filterServices(services, { query, category, sort });
   const categoryName = serviceCategories.find((item) => item.id === category)?.name;
   const querySuffix = preservedSearch(searchParams);
 
@@ -32,7 +37,10 @@ export default function ServicesPage() {
         <header className="page-header">
           <p className="eyebrow">سوق خدمات الطلبة</p>
           <h1>خدمات تساعدك في يومك الجامعي</h1>
-          <p className="muted">تصفّح بيانات تجريبية واضحة، وقارن السعر والوحدة ومدة التسليم قبل فتح التفاصيل.</p>
+          <p className="muted">تصفّح خدمات الطلاب الحقيقية والأمثلة المبدئية، وقارن السعر والوحدة ومدة التسليم قبل إرسال طلبك.</p>
+          <div style={{ marginTop: '1rem' }}>
+            <Button to={ROUTES.sell} variant="secondary">+ أضف خدمتك للبيع</Button>
+          </div>
         </header>
 
         <section className="services-page__search" aria-label="البحث في الخدمات">

@@ -6,11 +6,84 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function validRequestFields(data) {
-      return data.keys().hasOnly([
+    function isBootstrapAdmin() {
+      return signedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email == 'ahmedeid7lf@gmail.com';
+    }
+
+    function hasProfile(uid) {
+      return exists(/databases/$(database)/documents/profiles/$(uid));
+    }
+
+    function profileData(uid) {
+      return get(/databases/$(database)/documents/profiles/$(uid)).data;
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin()
+        || (signedIn()
+            && hasProfile(request.auth.uid)
+            && profileData(request.auth.uid).get('role', 'student') == 'admin'
+            && profileData(request.auth.uid).get('suspended', false) == false);
+    }
+
+    function isNotSuspended() {
+      return signedIn()
+        && (!hasProfile(request.auth.uid)
+            || profileData(request.auth.uid).get('suspended', false) == false);
+    }
+
+    function validEmail(value) {
+      return value is string
+        && value.size() >= 3
+        && value.size() <= 254
+        && value.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function nonBlank(value, minLen, maxLen) {
+      return value is string
+        && value.trim().size() >= minLen
+        && value.size() <= maxLen;
+    }
+
+    function validCategory(value) {
+      return value in ['tutoring', 'design', 'printing'];
+    }
+
+    function validImageKey(value) {
+      return value in ['tutoring', 'design', 'printing', 'hero'];
+    }
+
+    function validRequestStatus(value) {
+      return value in ['pending', 'accepted', 'in_progress', 'completed', 'rejected', 'cancelled'];
+    }
+
+    function validServiceStatus(value) {
+      return value in ['active', 'paused', 'pending', 'rejected'];
+    }
+
+    function validRequestCreateFields(data) {
+      return data.keys().hasAll([
         'userId',
         'serviceId',
         'serviceTitle',
+        'name',
+        'email',
+        'contact',
+        'details',
+        'preferredDate',
+        'status',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'userId',
+        'serviceId',
+        'serviceTitle',
+        'providerId',
+        'providerName',
+        'servicePrice',
+        'providerNote',
         'name',
         'email',
         'contact',
@@ -23,77 +96,245 @@ service cloud.firestore {
       && data.userId == request.auth.uid
       && data.userId.size() > 0
       && data.userId.size() <= 128
-      && data.serviceId is string
-      && data.serviceId.size() > 0
-      && data.serviceId.size() <= 200
-      && data.serviceTitle is string
-      && data.serviceTitle.size() > 0
-      && data.serviceTitle.size() <= 200
-      && data.name is string
-      && data.name.size() >= 2
-      && data.name.size() <= 80
-      && data.email is string
-      && data.email.size() >= 3
-      && data.email.size() <= 254
-      && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
-      && data.contact is string
-      && data.contact.size() >= 5
-      && data.contact.size() <= 120
-      && data.details is string
-      && data.details.size() >= 20
-      && data.details.size() <= 2000
+      && nonBlank(data.serviceId, 1, 200)
+      && nonBlank(data.serviceTitle, 1, 200)
+      && (!('providerId' in data) || (data.providerId is string && data.providerId.size() > 0 && data.providerId.size() <= 128))
+      && (!('providerName' in data) || (data.providerName is string && data.providerName.size() <= 80))
+      && (!('servicePrice' in data) || (data.servicePrice is number && data.servicePrice >= 0 && data.servicePrice <= 50000))
+      && (!('providerNote' in data) || (data.providerNote is string && data.providerNote.size() <= 500))
+      && nonBlank(data.name, 2, 80)
+      && validEmail(data.email)
+      && nonBlank(data.contact, 5, 120)
+      && nonBlank(data.details, 20, 2000)
       && data.preferredDate is string
       && data.preferredDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
       && data.status == 'pending'
       && data.createdAt is timestamp;
     }
 
+    function validSellerTransition(oldStatus, newStatus) {
+      return (oldStatus == 'pending' && newStatus in ['accepted', 'rejected'])
+        || (oldStatus == 'accepted' && newStatus in ['in_progress', 'completed', 'rejected'])
+        || (oldStatus == 'in_progress' && newStatus == 'completed');
+    }
+
     match /requests/{requestId} {
-      allow read: if signedIn() && resource.data.userId == request.auth.uid;
-      allow create: if signedIn() && validRequestFields(request.resource.data)
+      allow read: if signedIn() && (
+        resource.data.userId == request.auth.uid
+        || (resource.data.get('providerId', '') == request.auth.uid)
+        || isAdmin()
+      );
+
+      allow create: if signedIn()
+        && isNotSuspended()
+        && validRequestCreateFields(request.resource.data)
         && request.resource.data.createdAt == request.time;
-      allow update: if signedIn()
-        && resource.data.userId == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-        && resource.data.status == 'pending'
-        && request.resource.data.status == 'cancelled'
-        && request.resource.data.keys().hasOnly([
-          'userId',
-          'serviceId',
-          'serviceTitle',
-          'name',
-          'email',
-          'contact',
-          'details',
-          'preferredDate',
-          'status',
-          'createdAt'
-        ]);
-      allow delete: if false;
+
+      allow update: if signedIn() && (
+        // Buyer can only cancel their own pending request
+        (resource.data.userId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && resource.data.status == 'pending'
+          && request.resource.data.status == 'cancelled')
+        ||
+        // Provider (seller) can advance request status and optionally attach a note
+        (resource.data.get('providerId', '') == request.auth.uid
+          && isNotSuspended()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'providerNote'])
+          && validSellerTransition(resource.data.status, request.resource.data.status)
+          && (!('providerNote' in request.resource.data)
+              || (request.resource.data.providerNote is string && request.resource.data.providerNote.size() <= 500)))
+        ||
+        // Admin can manage status and note on any request
+        (isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'providerNote'])
+          && validRequestStatus(request.resource.data.status)
+          && (!('providerNote' in request.resource.data)
+              || (request.resource.data.providerNote is string && request.resource.data.providerNote.size() <= 500)))
+      );
+
+      allow delete: if isAdmin();
     }
 
     function validProfileFields(data, userId) {
       return data.keys().hasAll(['uid', 'displayName', 'email', 'department', 'createdAt'])
-        && data.keys().hasOnly(['uid', 'displayName', 'email', 'department', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'department', 'createdAt', 'role', 'suspended'])
         && data.uid is string && data.uid == userId && data.uid.size() <= 128
-        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
-        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
-        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
-        && data.email == request.auth.token.email
+        && nonBlank(data.displayName, 2, 80)
+        && validEmail(data.email)
         && data.department is string && data.department.size() <= 100
+        && (!('role' in data) || data.role in ['student', 'admin'])
+        && (!('suspended' in data) || data.suspended is bool)
         && data.createdAt is timestamp;
     }
 
     match /profiles/{userId} {
-      allow read: if signedIn() && request.auth.uid == userId;
+      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+
       allow create: if signedIn() && request.auth.uid == userId
         && validProfileFields(request.resource.data, userId)
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.get('role', 'student') == 'student'
+        && request.resource.data.get('suspended', false) == false
         && request.resource.data.createdAt == request.time;
-      allow update: if signedIn() && request.auth.uid == userId
-        && resource.data.uid == userId
-        && validProfileFields(request.resource.data, userId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'department']);
+
+      allow update: if signedIn() && (
+        // Owner can only edit displayName and department (never role or suspended)
+        (request.auth.uid == userId
+          && resource.data.uid == userId
+          && validProfileFields(request.resource.data, userId)
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'department']))
+        ||
+        // Admin can update role and suspended status of any profile
+        (isAdmin()
+          && resource.data.uid == userId
+          && validProfileFields(request.resource.data, userId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'suspended']))
+      );
+
       allow delete: if false;
+    }
+
+    function validServiceFields(data) {
+      return data.keys().hasAll([
+        'providerId',
+        'providerName',
+        'providerEmail',
+        'providerDepartment',
+        'title',
+        'description',
+        'category',
+        'price',
+        'unit',
+        'deliveryDays',
+        'imageKey',
+        'status',
+        'featured',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'providerId',
+        'providerName',
+        'providerEmail',
+        'providerDepartment',
+        'title',
+        'description',
+        'category',
+        'price',
+        'unit',
+        'deliveryDays',
+        'imageKey',
+        'status',
+        'featured',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.providerId is string && data.providerId.size() > 0 && data.providerId.size() <= 128
+      && nonBlank(data.providerName, 2, 80)
+      && validEmail(data.providerEmail)
+      && data.providerDepartment is string && data.providerDepartment.size() <= 100
+      && nonBlank(data.title, 4, 100)
+      && nonBlank(data.description, 20, 1200)
+      && validCategory(data.category)
+      && data.price is number && data.price > 0 && data.price <= 50000
+      && nonBlank(data.unit, 2, 60)
+      && data.deliveryDays is int && data.deliveryDays >= 1 && data.deliveryDays <= 60
+      && validImageKey(data.imageKey)
+      && validServiceStatus(data.status)
+      && data.featured is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    match /services/{serviceId} {
+      allow read: if resource.data.status == 'active'
+        || (signedIn() && (resource.data.providerId == request.auth.uid || isAdmin()));
+
+      allow create: if signedIn()
+        && isNotSuspended()
+        && validServiceFields(request.resource.data)
+        && request.resource.data.providerId == request.auth.uid
+        && request.resource.data.providerEmail == request.auth.token.email
+        && request.resource.data.status == 'active'
+        && (request.resource.data.featured == false || isAdmin())
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if signedIn() && (
+        // Owner can edit their service details and toggle active <-> paused (cannot self-feature or un-reject)
+        (resource.data.providerId == request.auth.uid
+          && isNotSuspended()
+          && validServiceFields(request.resource.data)
+          && request.resource.data.providerId == resource.data.providerId
+          && request.resource.data.providerEmail == resource.data.providerEmail
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.featured == resource.data.featured
+          && request.resource.data.updatedAt == request.time
+          && (
+            request.resource.data.status == resource.data.status
+            || (resource.data.status in ['active', 'paused']
+                && request.resource.data.status in ['active', 'paused'])
+          ))
+        ||
+        // Admin can moderate status, featured flag, or edit any service
+        (isAdmin()
+          && validServiceFields(request.resource.data)
+          && request.resource.data.providerId == resource.data.providerId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time)
+      );
+
+      allow delete: if signedIn() && (
+        (resource.data.providerId == request.auth.uid && isNotSuspended())
+        || isAdmin()
+      );
+    }
+
+    function validReviewFields(data) {
+      return data.keys().hasAll([
+        'serviceId',
+        'requestId',
+        'userId',
+        'userName',
+        'rating',
+        'comment',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'serviceId',
+        'requestId',
+        'userId',
+        'userName',
+        'rating',
+        'comment',
+        'createdAt'
+      ])
+      && nonBlank(data.serviceId, 1, 200)
+      && nonBlank(data.requestId, 1, 200)
+      && data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128
+      && nonBlank(data.userName, 2, 80)
+      && data.rating is int && data.rating >= 1 && data.rating <= 5
+      && nonBlank(data.comment, 5, 600)
+      && data.createdAt is timestamp;
+    }
+
+    match /reviews/{reviewId} {
+      allow read: if true;
+
+      allow create: if signedIn()
+        && isNotSuspended()
+        && validReviewFields(request.resource.data)
+        && reviewId == request.resource.data.requestId
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId))
+        && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.userId == request.auth.uid
+        && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.serviceId == request.resource.data.serviceId
+        && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.status == 'completed';
+
+      allow update: if false;
+      allow delete: if isAdmin();
     }
 
     match /{document=**} {

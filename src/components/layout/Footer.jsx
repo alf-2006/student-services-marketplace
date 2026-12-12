@@ -9,9 +9,10 @@ const footerLinks = [
   { to: ROUTES.services, label: 'الخدمات' },
   { to: ROUTES.categories, label: 'التصنيفات' },
   { to: ROUTES.search, label: 'نتائج البحث' },
+  { to: ROUTES.sell, label: 'خدماتي ومبيعاتي' },
+  { to: ROUTES.myRequests, label: 'طلباتي' },
   { to: ROUTES.login, label: 'تسجيل الدخول' },
   { to: ROUTES.register, label: 'إنشاء حساب' },
-  { to: ROUTES.myRequests, label: 'طلباتي' },
   { to: ROUTES.studentProfile('student-ahmed'), label: 'ملف طالب مقدم خدمة' },
   { to: ROUTES.serviceDetails(sampleServiceId), label: 'تفاصيل خدمة' },
   { to: ROUTES.serviceRequest(sampleServiceId), label: 'طلب خدمة' },
@@ -24,7 +25,7 @@ export default function Footer() {
         <div>
           <p className="eyebrow">مساحة للتعاون</p>
           <h2>خدمات طلابية أقرب لاحتياجك.</h2>
-          <p className="footer-note">المحتوى والخدمات الظاهرة الآن بيانات تجريبية للتوضيح، وليست عروضًا أو تقييمات حقيقية.</p>
+          <p className="footer-note">يمكنك نشر خدماتك الحقيقية واستقبال طلبات زملائك عبر Firebase، مع وجود أمثلة مبدئية لتوضيح التجربة.</p>
         </div>
         <nav aria-label="روابط صفحات السوق">
           <h3>استكشف السوق</h3>
@@ -33,7 +34,7 @@ export default function Footer() {
           </ul>
         </nav>
       </div>
-      <div className="container footer-bottom"><span>سوق خدمات الطلبة</span><span>نسخة تجريبية قابلة للتطوير</span></div>
+      <div className="container footer-bottom"><span>سوق خدمات الطلبة</span><span>منصة طلابية متكاملة على Firebase</span></div>
     </footer>
   );
 }

@@ -5,6 +5,7 @@ import { ROUTES } from '../constants/routes';
 import { serviceCategories } from '../constants/serviceCategories';
 import { formatPrice } from '../utils/formatters';
 import ServiceFilters from '../components/ui/ServiceFilters';
+import { useCatalogServices } from '../hooks/useCatalogServices';
 import { filterServices } from '../services/servicesService';
 import '../styles/services.css';
 
@@ -12,17 +13,20 @@ function resultQuery(searchParams) {
   const params = new URLSearchParams();
   const query = searchParams.get('q')?.trim();
   const category = searchParams.get('category');
+  const sort = searchParams.get('sort');
   if (query) params.set('q', query);
   if (category && category !== 'all') params.set('category', category);
+  if (sort && sort !== 'recommended') params.set('sort', sort);
   return params.toString() ? `?${params.toString()}` : '';
 }
 
 export default function SearchResultsPage() {
   const [searchParams] = useSearchParams();
+  const { services } = useCatalogServices();
   const query = searchParams.get('q') || '';
   const category = searchParams.get('category') || 'all';
   const sort = searchParams.get('sort') || 'recommended';
-  const results = filterServices(undefined, { query, category, sort });
+  const results = filterServices(services, { query, category, sort });
   const categoryName = serviceCategories.find((item) => item.id === category)?.name;
   const preserved = resultQuery(searchParams);
 
